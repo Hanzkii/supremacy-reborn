@@ -10,6 +10,7 @@ void Shots::OnShotFire( Player *target, float damage, int bullets, LagRecord *re
 		ShotRecord shot;
 		shot.m_target = target;
 		shot.m_record = record;
+		shot.m_resolver_candidate = (target && record) ? record->m_resolver_candidate : -1;
 		shot.m_time = game::TICKS_TO_TIME( g_cl.m_local->m_nTickBase( ) );
 		shot.m_lat = g_cl.m_latency;
 		shot.m_damage = damage;
@@ -175,6 +176,13 @@ void Shots::OnImpact( IGameEvent *evt ) {
 	// we should have 100% hit this player..
 	// this is a miss due to wrong angles.
 	else if ( trace.m_entity == target ) {
+		// The impact ray intersects our stored resolved hitbox, but the server
+		// did not report damage. Count this as a provisional resolver miss.
+		if (shot->m_resolver_candidate >= 0 && !shot->m_resolver_miss_recorded) {
+			data->RecordResolverMiss(shot->m_resolver_candidate);
+			shot->m_resolver_miss_recorded = true;
+		}
+
 		size_t mode = shot->m_record->m_mode;
 
 		// if we miss a shot on body update.
@@ -310,6 +318,18 @@ void Shots::OnHurt( IGameEvent *evt ) {
 	AimPlayer *data = &g_aimbot.m_players[ target->index( ) - 1 ];
 	if ( !data )
 		return;
+
+	// A matching player_hurt event confirms the candidate. OnImpact can mark a
+	// provisional miss first; reverse that miss before recording the confirmed hit.
+	ShotRecord* resolved_shot = impact->m_shot;
+	if (resolved_shot && resolved_shot->m_resolver_candidate >= 0
+		&& !resolved_shot->m_resolver_hit_recorded) {
+		if (resolved_shot->m_resolver_miss_recorded)
+			data->UndoResolverMiss(resolved_shot->m_resolver_candidate);
+
+		data->RecordResolverHit(resolved_shot->m_resolver_candidate);
+		resolved_shot->m_resolver_hit_recorded = true;
+	}
 
 	// we hit, reset missed shots counter.
 	data->m_missed_shots = 0;
