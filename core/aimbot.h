@@ -121,6 +121,10 @@ public:
 		m_stand_index = 0;
 		m_stand_index2 = 0;
 		m_body_index = 0;
+		m_body_update = 0.f;
+		m_moved = false;
+		m_body = 0.f;
+		m_old_body = 0.f;
 		ResetResolverStats();
 
 		m_records.clear( );
