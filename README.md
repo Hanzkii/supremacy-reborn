@@ -70,10 +70,15 @@ Classified resolver misses update its miss count; matching `player_hurt` events
 confirm hits and reverse any provisional miss for that same shot. Spread-classified
 and unattributed outcomes do not train candidate scores.
 
-With `developer 1`, `resolver-adaptive` lines show the selected candidate, its
-hit/miss totals, score, and the observation deltas used for the decision. The
-adaptive selector is used for standing records without a reliable recent moving
-record; moving and airborne paths retain their existing handling.
+The Aimbot tab now exposes three saved options:
+- `adaptive resolver`: enables the log-driven standing candidate selector.
+- `resolver debug (console)`: prints angle-history and candidate-selection diagnostics.
+- `show angle history panel`: displays a live on-screen panel with the latest three
+  received pitch/yaw/LBY samples per active enemy, their deltas, and the current
+  client-side resolved angles/candidate feedback.
+
+The panel distinguishes raw received angles from resolver-mutated animation angles.
+Moving and airborne resolver paths retain their existing handling.
 
 ## Changelog & Modernization Notes
 
