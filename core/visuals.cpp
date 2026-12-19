@@ -304,8 +304,12 @@ void Visuals::DrawResolverDebug( ) {
 
 		int samples = 0;
 		for (const auto& entry : data.m_records) {
-			if (!entry || entry->dormant())
+			if (!entry)
 				continue;
+
+			// A dormancy separator marks the end of the current contiguous history.
+			if (entry->dormant())
+				break;
 
 			const LagRecord* sample = entry.get();
 			lines.push_back({
