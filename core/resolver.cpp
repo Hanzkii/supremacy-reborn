@@ -162,6 +162,22 @@ void Resolver::ResolveAngles( Player* player, LagRecord* record ) {
 	// next up mark this record with a resolver mode that will be used.
 	SetMode( record );
 
+	// Prefer a newly observed, substantial network LBY transition while standing.
+	// This uses immutable network data; m_body may be changed by legacy resolver paths.
+	const bool recent_lby_update =
+		record->m_has_angle_history
+		&& record->m_lby_updated
+		&& record->m_sim_tick_delta > 0
+		&& record->m_sim_tick_delta <= 16
+		&& std::fabs( record->m_lby_delta ) >= 35.f;
+
+	if ( record->m_mode == Modes::RESOLVE_STAND && recent_lby_update ) {
+		record->m_eye_angles.y = record->m_network_body;
+		record->m_mode = Modes::RESOLVE_BODY;
+		data->m_body_update = record->m_anim_time + 1.1f;
+		data->m_body_index = 0;
+	}
+
 	// if we are in nospread mode, force all players pitches to down.
 	// TODO; we should check thei actual pitch and up too, since those are the other 2 possible angles.
 	// this should be somehow combined into some iteration that matches with the air angle iteration.
