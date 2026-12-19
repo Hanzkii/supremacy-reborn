@@ -57,10 +57,10 @@ received network eye angles and lower-body yaw separately from the resolver-muta
 animation angles. Each new simulation record derives eye-yaw/LBY deltas and simulation
 tick spacing from the previous non-dormant record.
 
-For diagnostics, set the Source client console variable `developer 1` to print one
-`anglehist` line per new enemy simulation sample. Set it back to `developer 0` to
-disable the output. The logger reports network observations; it does not claim that
-network eye yaw is the server's actual hitbox orientation.
+The Aimbot tab's `resolver debug (console)` checkbox prints one
+`anglehist` line per new enemy simulation sample and adaptive candidate diagnostics.
+The logger reports network observations; it does not claim that network eye yaw is the
+server's actual hitbox orientation.
 
 The standing resolver ranks eight angle candidates using received history (eye-yaw/LBY
 deltas and simulation spacing) plus per-enemy shot feedback. It uses a smoothed hit
