@@ -331,13 +331,9 @@ void AimPlayer::OnNetUpdate(Player* player) {
 			}
 		}
 
-		// developer 1 enables a per-sample diagnostic line. Values are the received
+		// The resolver debug checkbox enables per-sample output. These are received
 		// network observations, not the resolver-mutated working angles.
-		ConVar* developer = g_csgo.m_cvar
-			? g_csgo.m_cvar->FindVar(HASH("developer"))
-			: nullptr;
-
-		if (developer && developer->GetBool()) {
+		if (g_menu.main.aimbot.resolver_debug.get()) {
 			g_cl.print(
 				"anglehist idx=%d server_tick=%d sim_tick=%d sim_delta=%d "
 				"pitch=%.2f yaw=%.2f yaw_delta=%.2f lby=%.2f lby_delta=%.2f "
