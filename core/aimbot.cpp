@@ -253,6 +253,9 @@ void AimPlayer::OnNetUpdate(Player* player) {
 
 	// Reset per-life outcome learning before comparing any records from a new spawn.
 	if (m_spawn != player->m_flSpawnTime()) {
+		// Do not carry angle history or movement state across a respawn.
+		m_records.clear();
+		m_walk_record = LagRecord{};
 		ResetResolverStats();
 		m_stand_index = 0;
 		m_stand_index2 = 0;
