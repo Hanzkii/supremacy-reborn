@@ -54,6 +54,7 @@ public:
 	// netvars.
 	float  m_sim_time;
 	float  m_old_sim_time;
+	float  m_spawn_time;
 	int    m_flags;
 	vec3_t m_origin;
 	vec3_t m_old_origin;
@@ -174,6 +175,7 @@ public:
 		// netvars.
 		m_pred_time     = m_sim_time = player->m_flSimulationTime( );
 		m_old_sim_time  = player->m_flOldSimulationTime( );
+		m_spawn_time    = player->m_flSpawnTime( );
 
 		// Keep the simulation tick distinct from m_tick (the client state's server tick).
 		m_sim_tick          = game::TIME_TO_TICKS( m_sim_time );
