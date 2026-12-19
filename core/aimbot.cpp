@@ -223,7 +223,15 @@ void AimPlayer::UpdateAnimations(LagRecord* record) {
 }
 
 void AimPlayer::OnNetUpdate(Player* player) {
-	bool reset = (!g_menu.main.aimbot.enable.get() || player->m_lifeState() == LIFE_DEAD || !player->enemy(g_cl.m_local));
+	// Angle history can be collected for the debug panel independently of aimbot firing.
+	const bool angle_history_enabled =
+		g_menu.main.aimbot.enable.get()
+		|| g_menu.main.aimbot.correct.get()
+		|| g_menu.main.aimbot.adaptive_resolver.get()
+		|| g_menu.main.aimbot.resolver_debug.get()
+		|| g_menu.main.aimbot.resolver_overlay.get();
+
+	bool reset = (!angle_history_enabled || player->m_lifeState() == LIFE_DEAD || !player->enemy(g_cl.m_local));
 	bool disable = (!reset && !g_cl.m_processing);
 
 	// if this happens, delete all the lagrecords.
