@@ -113,6 +113,7 @@ public:
 		m_fake_walk{ false }, 
 		m_shot{ false }, 
 		m_lag{},
+		m_spawn_time{},
 		m_bones{},
 		m_network_eye_angles{},
 		m_network_body{},
