@@ -88,6 +88,18 @@ public:
 	float  m_away;
 	float  m_anim_time;
 
+	// immutable network observations. Resolver code may modify m_eye_angles/m_body.
+	ang_t  m_network_eye_angles;
+	float  m_network_body;
+
+	// Per-simulation-update angle history features, populated by AimPlayer::OnNetUpdate.
+	int    m_sim_tick;
+	int    m_sim_tick_delta;
+	float  m_eye_yaw_delta;
+	float  m_lby_delta;
+	bool   m_has_angle_history;
+	bool   m_lby_updated;
+
 	// other stuff.
 	float  m_interp_time;
 public:
@@ -98,8 +110,16 @@ public:
 		m_broke_lc{ false },
 		m_fake_walk{ false }, 
 		m_shot{ false }, 
-		m_lag{}, 
-		m_bones{} {}
+		m_lag{},
+		m_bones{},
+		m_network_eye_angles{},
+		m_network_body{},
+		m_sim_tick{},
+		m_sim_tick_delta{},
+		m_eye_yaw_delta{},
+		m_lby_delta{},
+		m_has_angle_history{ false },
+		m_lby_updated{ false } {}
 
 	// ctor.
 	__forceinline LagRecord( Player* player ) : 
@@ -107,8 +127,16 @@ public:
 		m_broke_lc{ false },
 		m_fake_walk{ false },
 		m_shot{ false }, 
-		m_lag{}, 
-		m_bones{} {
+		m_lag{},
+		m_bones{},
+		m_network_eye_angles{},
+		m_network_body{},
+		m_sim_tick{},
+		m_sim_tick_delta{},
+		m_eye_yaw_delta{},
+		m_lby_delta{},
+		m_has_angle_history{ false },
+		m_lby_updated{ false } {
 
 		store( player );
 	}
@@ -143,6 +171,14 @@ public:
 		// netvars.
 		m_pred_time     = m_sim_time = player->m_flSimulationTime( );
 		m_old_sim_time  = player->m_flOldSimulationTime( );
+
+		// Keep the simulation tick distinct from m_tick (the client state's server tick).
+		m_sim_tick          = game::TIME_TO_TICKS( m_sim_time );
+		m_sim_tick_delta    = 0;
+		m_eye_yaw_delta     = 0.f;
+		m_lby_delta         = 0.f;
+		m_has_angle_history = false;
+		m_lby_updated       = false;
 		m_pred_flags    = m_flags  = player->m_fFlags( );
 		m_pred_origin   = m_origin = player->m_vecOrigin( );
 		m_old_origin    = player->m_vecOldOrigin( );
@@ -160,6 +196,10 @@ public:
 		// normalize eye angles.
 		m_eye_angles.normalize( );
 		math::clamp( m_eye_angles.x, -90.f, 90.f );
+
+		// Snapshot normalized network values before resolver logic mutates the working fields.
+		m_network_eye_angles = m_eye_angles;
+		m_network_body       = m_body;
 
 		// get lag.
 		m_lag = game::TIME_TO_TICKS( m_sim_time - m_old_sim_time );
