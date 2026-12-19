@@ -99,6 +99,7 @@ public:
 	float  m_lby_delta;
 	bool   m_has_angle_history;
 	bool   m_lby_updated;
+	int    m_resolver_candidate;
 
 	// other stuff.
 	float  m_interp_time;
@@ -119,7 +120,8 @@ public:
 		m_eye_yaw_delta{},
 		m_lby_delta{},
 		m_has_angle_history{ false },
-		m_lby_updated{ false } {}
+		m_lby_updated{ false },
+		m_resolver_candidate{ -1 } {}
 
 	// ctor.
 	__forceinline LagRecord( Player* player ) : 
@@ -136,7 +138,8 @@ public:
 		m_eye_yaw_delta{},
 		m_lby_delta{},
 		m_has_angle_history{ false },
-		m_lby_updated{ false } {
+		m_lby_updated{ false },
+		m_resolver_candidate{ -1 } {
 
 		store( player );
 	}
@@ -179,6 +182,7 @@ public:
 		m_lby_delta         = 0.f;
 		m_has_angle_history = false;
 		m_lby_updated       = false;
+		m_resolver_candidate = -1;
 		m_pred_flags    = m_flags  = player->m_fFlags( );
 		m_pred_origin   = m_origin = player->m_vecOrigin( );
 		m_old_origin    = player->m_vecOldOrigin( );
