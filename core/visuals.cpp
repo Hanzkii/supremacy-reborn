@@ -566,11 +566,11 @@ void Visuals::DrawProjectile( Weapon* ent ) {
 
 	// draw decoy.
 	if( ent->is( HASH( "CDecoyProjectile" ) ) )
-		render::menu_shade.string( screen.x, screen.y, col, XOR( "DECOY" ), render::ALIGN_CENTER );
+		render::esp_small.string( screen.x, screen.y, col, XOR( "DECOY" ), render::ALIGN_CENTER );
 
 	// draw molotov.
 	else if( ent->is( HASH( "CMolotovProjectile" ) ) )
-		render::menu_shade.string( screen.x, screen.y, col, XOR( "MOLLY" ), render::ALIGN_CENTER );
+		render::esp_small.string( screen.x, screen.y, col, XOR( "MOLLY" ), render::ALIGN_CENTER );
 
 	else if( ent->is( HASH( "CBaseCSGrenadeProjectile" ) ) ) {
 		const model_t* model = ent->GetModel( );
@@ -580,7 +580,7 @@ void Visuals::DrawProjectile( Weapon* ent ) {
 			std::string name{ ent->GetModel( )->m_name };
 
 			if( name.find( XOR( "flashbang" ) ) != std::string::npos )
-				render::menu_shade.string( screen.x, screen.y, col, XOR( "FLASH" ), render::ALIGN_CENTER );
+				render::esp_small.string( screen.x, screen.y, col, XOR( "FLASH" ), render::ALIGN_CENTER );
 
 			else if( name.find( XOR( "fraggrenade" ) ) != std::string::npos ) {
 
@@ -588,7 +588,7 @@ void Visuals::DrawProjectile( Weapon* ent ) {
 				if( g_menu.main.visuals.proj_range.get( 0 ) )
 					render::sphere( origin, 350.f, 5.f, 1.f, g_menu.main.visuals.proj_range_color.get( ) );
 
-				render::menu_shade.string( screen.x, screen.y, col, XOR( "FRAG" ), render::ALIGN_CENTER );
+				render::esp_small.string( screen.x, screen.y, col, XOR( "FRAG" ), render::ALIGN_CENTER );
 			}
 		}
 	}
@@ -599,11 +599,11 @@ void Visuals::DrawProjectile( Weapon* ent ) {
 		if( g_menu.main.visuals.proj_range.get( 1 ) )
 			render::sphere( origin, 150.f, 5.f, 1.f, g_menu.main.visuals.proj_range_color.get( ) );
 
-		render::menu_shade.string( screen.x, screen.y, col, XOR( "FIRE" ), render::ALIGN_CENTER );
+		render::esp_small.string( screen.x, screen.y, col, XOR( "FIRE" ), render::ALIGN_CENTER );
 	}
 
 	else if( ent->is( HASH( "CSmokeGrenadeProjectile" ) ) )
-		render::menu_shade.string( screen.x, screen.y, col, XOR( "SMOKE" ), render::ALIGN_CENTER );
+		render::esp_small.string( screen.x, screen.y, col, XOR( "SMOKE" ), render::ALIGN_CENTER );
 }
 
 void Visuals::DrawItem( Weapon* item ) {
@@ -627,7 +627,7 @@ void Visuals::DrawItem( Weapon* item ) {
 
 	// render bomb in green.
 	if( item->is( HASH( "CC4" ) ) )
-		render::menu_shade.string( screen.x, screen.y, { 150, 200, 60, 0xb4 }, XOR( "BOMB" ), render::ALIGN_CENTER );
+		render::esp_small.string( screen.x, screen.y, { 150, 200, 60, 0xb4 }, XOR( "BOMB" ), render::ALIGN_CENTER );
 
 	// if not bomb
 	// normal item, get its name.
@@ -637,7 +637,7 @@ void Visuals::DrawItem( Weapon* item ) {
 		// smallfonts needs uppercase.
 		std::transform( name.begin( ), name.end( ), name.begin( ), ::toupper );
 
-		render::menu_shade.string( screen.x, screen.y, col, name, render::ALIGN_CENTER );
+		render::esp_small.string( screen.x, screen.y, col, name, render::ALIGN_CENTER );
 	}
 
 	if( !g_menu.main.visuals.ammo.get( ) )
@@ -651,7 +651,7 @@ void Visuals::DrawItem( Weapon* item ) {
 		return;
 
 	std::string ammo = tfm::format( XOR( "(%i/%i)" ), item->m_iClip1( ), item->m_iPrimaryReserveAmmoCount( ) );
-	render::menu_shade.string( screen.x, screen.y - render::menu_shade.m_size.m_height - 1, col, ammo, render::ALIGN_CENTER );
+	render::esp_small.string( screen.x, screen.y - render::esp_small.m_size.m_height - 1, col, ammo, render::ALIGN_CENTER );
 }
 
 void Visuals::OffScreen( Player* player, int alpha ) {
@@ -942,7 +942,7 @@ void Visuals::DrawPlayer( Player* player ) {
 
 		// if hp is below max, draw a string.
 		if( hp < 100 )
-			render::menu_shade.string( box.x - 5, y + ( h - fill ) - 5, { 255, 255, 255, low_alpha }, std::to_string( hp ), render::ALIGN_CENTER );
+			render::esp_small.string( box.x - 5, y + ( h - fill ) - 5, { 255, 255, 255, low_alpha }, std::to_string( hp ), render::ALIGN_CENTER );
 	}
 
 	// draw flags.
@@ -1002,10 +1002,10 @@ void Visuals::DrawPlayer( Player* player ) {
 			// get flag job (pair).
 			const auto& f = flags[ i ];
 
-			int offset = i * ( render::menu_shade.m_size.m_height - 1 );
+			int offset = i * ( render::esp_small.m_size.m_height - 1 );
 
 			// draw flag.
-			render::menu_shade.string( box.x + box.w + 2, box.y + offset, f.second, f.first );
+			render::esp_small.string( box.x + box.w + 2, box.y + offset, f.second, f.first );
 		}
 	}
 
@@ -1085,7 +1085,7 @@ void Visuals::DrawPlayer( Player* player ) {
 
 						// less then a 5th of the bullets left.
 						if( current <= ( int ) std::round( max / 5 ) && !reload )
-							render::menu_shade.string( box.x + bar, box.y + box.h + offset, { 255, 255, 255, low_alpha }, std::to_string( current ), render::ALIGN_CENTER );
+							render::esp_small.string( box.x + bar, box.y + box.h + offset, { 255, 255, 255, low_alpha }, std::to_string( current ), render::ALIGN_CENTER );
 
 						offset += 6;
 					}
@@ -1098,7 +1098,7 @@ void Visuals::DrawPlayer( Player* player ) {
 						// smallfonts needs upper case.
 						std::transform( name.begin( ), name.end( ), name.begin( ), ::toupper );
 
-						render::menu_shade.string( box.x + box.w / 2, box.y + box.h + offset, { 255, 255, 255, low_alpha }, name, render::ALIGN_CENTER );
+						render::esp_small.string( box.x + box.w / 2, box.y + box.h + offset, { 255, 255, 255, low_alpha }, name, render::ALIGN_CENTER );
 					}
 
 					// icons.
@@ -1204,11 +1204,11 @@ void Visuals::DrawPlantedC4( ) {
 	// 'on bomb (3D)'.
 	if( mode_3d && is_visible ) {
 		if( explode_time_diff > 0.f )
-			render::menu_shade.string( screen_pos.x, screen_pos.y, colors::white, time_str, render::ALIGN_CENTER );
+			render::esp_small.string( screen_pos.x, screen_pos.y, colors::white, time_str, render::ALIGN_CENTER );
 
 		// only render damage string if we're alive.
 		if( g_cl.m_local->alive( ) )
-			render::menu_shade.string( screen_pos.x, ( int ) screen_pos.y + render::menu_shade.m_size.m_height, damage_color, damage_str, render::ALIGN_CENTER );
+			render::esp_small.string( screen_pos.x, ( int ) screen_pos.y + render::esp_small.m_size.m_height, damage_color, damage_str, render::ALIGN_CENTER );
 	}
 }
 
