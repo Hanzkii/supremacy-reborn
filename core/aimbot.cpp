@@ -356,6 +356,7 @@ void AimPlayer::OnRoundStart(Player* player) {
 	m_stand_index = 0;
 	m_stand_index2 = 0;
 	m_body_index = 0;
+	ResetResolverStats();
 
 	m_records.clear();
 	m_hitboxes.clear();
