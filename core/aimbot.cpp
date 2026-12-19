@@ -239,8 +239,24 @@ void AimPlayer::OnNetUpdate(Player* player) {
 
 	// update player ptr if required.
 	// reset player if changed.
-	if (m_player != player)
+	if (m_player != player) {
 		m_records.clear();
+		ResetResolverStats();
+		m_stand_index = 0;
+		m_stand_index2 = 0;
+		m_body_index = 0;
+		m_moved = false;
+	}
+
+	// Reset per-life outcome learning before comparing any records from a new spawn.
+	if (m_spawn != player->m_flSpawnTime()) {
+		ResetResolverStats();
+		m_stand_index = 0;
+		m_stand_index2 = 0;
+		m_body_index = 0;
+		m_body_update = 0.f;
+		m_moved = false;
+	}
 
 	// update player ptr.
 	m_player = player;
@@ -363,6 +379,10 @@ void AimPlayer::OnRoundStart(Player* player) {
 	m_stand_index = 0;
 	m_stand_index2 = 0;
 	m_body_index = 0;
+	m_body_update = 0.f;
+	m_moved = false;
+	m_body = 0.f;
+	m_old_body = 0.f;
 	ResetResolverStats();
 
 	m_records.clear();
