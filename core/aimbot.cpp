@@ -9,8 +9,13 @@ void AimPlayer::UpdateAnimations(LagRecord* record) {
 
 	// player respawned.
 	if (m_player->m_flSpawnTime() != m_spawn) {
-		// reset animation state.
+		// Reset animation and per-life resolver feedback when this entity respawns.
 		game::ResetAnimationState(state);
+		ResetResolverStats();
+		m_stand_index = 0;
+		m_stand_index2 = 0;
+		m_body_index = 0;
+		m_moved = false;
 
 		// note new spawn time.
 		m_spawn = m_player->m_flSpawnTime();
@@ -222,6 +227,7 @@ void AimPlayer::OnNetUpdate(Player* player) {
 	if (reset) {
 		player->m_bClientSideAnimation() = true;
 		m_records.clear();
+		ResetResolverStats();
 		return;
 	}
 
@@ -294,6 +300,7 @@ void AimPlayer::OnNetUpdate(Player* player) {
 			LagRecord* previous = m_records[1].get();
 
 			if (previous && !previous->dormant() && previous->m_player == player
+				&& previous->m_spawn_time == current->m_spawn_time
 				&& current->m_sim_time > previous->m_sim_time) {
 				current->m_sim_tick_delta = current->m_sim_tick - previous->m_sim_tick;
 				current->m_eye_yaw_delta = math::NormalizedAngle(
