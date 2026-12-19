@@ -107,14 +107,14 @@ public:
 public:
 
 	// default ctor.
-	__forceinline LagRecord( ) : 
-		m_setup{ false }, 
-		m_broke_lc{ false },
-		m_fake_walk{ false }, 
-		m_shot{ false }, 
+	__forceinline LagRecord( ) :
 		m_lag{},
 		m_spawn_time{},
+		m_setup{ false },
 		m_bones{},
+		m_broke_lc{ false },
+		m_fake_walk{ false },
+		m_shot{ false },
 		m_network_eye_angles{},
 		m_network_body{},
 		m_sim_tick{},
@@ -126,13 +126,14 @@ public:
 		m_resolver_candidate{ -1 } {}
 
 	// ctor.
-	__forceinline LagRecord( Player* player ) : 
-		m_setup{ false }, 
+	__forceinline LagRecord( Player* player ) :
+		m_lag{},
+		m_spawn_time{},
+		m_setup{ false },
+		m_bones{},
 		m_broke_lc{ false },
 		m_fake_walk{ false },
-		m_shot{ false }, 
-		m_lag{},
-		m_bones{},
+		m_shot{ false },
 		m_network_eye_angles{},
 		m_network_body{},
 		m_sim_tick{},
