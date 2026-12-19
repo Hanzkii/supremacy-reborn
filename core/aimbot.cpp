@@ -165,7 +165,10 @@ void AimPlayer::UpdateAnimations(LagRecord* record) {
 	// // lagged too much.
 	// bool fake = !bot && scale < 0.5f;
 
-	bool fake = !bot && g_menu.main.aimbot.correct.get();
+	// Either legacy anti-aim correction or the explicit adaptive checkbox enables
+	// resolver processing. This lets "adaptive resolver" work independently.
+	bool fake = !bot && (g_menu.main.aimbot.correct.get()
+		|| g_menu.main.aimbot.adaptive_resolver.get());
 
 	// if using fake angles, correct angles.
 	if (fake)
