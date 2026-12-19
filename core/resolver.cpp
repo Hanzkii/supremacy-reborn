@@ -171,7 +171,8 @@ void Resolver::ResolveAngles( Player* player, LagRecord* record ) {
 		&& record->m_sim_tick_delta <= 16
 		&& std::fabs( record->m_lby_delta ) >= 35.f;
 
-	if ( record->m_mode == Modes::RESOLVE_STAND && recent_lby_update ) {
+	if ( g_menu.main.aimbot.adaptive_resolver.get()
+		&& record->m_mode == Modes::RESOLVE_STAND && recent_lby_update ) {
 		record->m_eye_angles.y = record->m_network_body;
 		record->m_mode = Modes::RESOLVE_BODY;
 		record->m_resolver_candidate = 0;
@@ -311,7 +312,8 @@ void Resolver::ResolveStand( AimPlayer* data, LagRecord* record ) {
 	// and confirmed shot feedback for this specific enemy.
 	record->m_mode = Modes::RESOLVE_STAND2;
 
-	if (record->m_has_angle_history && data->m_records.size() >= 3) {
+	if (g_menu.main.aimbot.adaptive_resolver.get()
+		&& record->m_has_angle_history && data->m_records.size() >= 3) {
 		LagRecord* previous = data->m_records[1].get();
 		const bool previous_valid = previous && !previous->dormant()
 			&& previous->m_player == data->m_player;
@@ -378,11 +380,7 @@ void Resolver::ResolveStand( AimPlayer* data, LagRecord* record ) {
 			record->m_resolver_candidate = best_candidate;
 			record->m_eye_angles.y = candidates[best_candidate];
 
-			ConVar* developer = g_csgo.m_cvar
-				? g_csgo.m_cvar->FindVar(HASH("developer"))
-				: nullptr;
-
-			if (developer && developer->GetBool()) {
+			if (g_menu.main.aimbot.resolver_debug.get()) {
 				const ResolverCandidateStats& stats = data->m_stand_stats[best_candidate];
 				g_cl.print(
 					"resolver-adaptive idx=%d candidate=%d yaw=%.2f hits=%u misses=%u samples=%u score=%.3f "
