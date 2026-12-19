@@ -50,6 +50,22 @@ The compiled binary will be placed at:
 output/Release/csgocheat.dll
 ```
 
+## Resolver Angle History
+
+The existing per-player lag-record deque (up to 256 samples) now also preserves the
+received network eye angles and lower-body yaw separately from the resolver-mutated
+animation angles. Each new simulation record derives eye-yaw/LBY deltas and simulation
+tick spacing from the previous non-dormant record.
+
+For diagnostics, set the Source client console variable `developer 1` to print one
+`anglehist` line per new enemy simulation sample. Set it back to `developer 0` to
+disable the output. The logger reports network observations; it does not claim that
+network eye yaw is the server's actual hitbox orientation.
+
+The existing resolver can use a large, recent observed LBY transition as a body-angle
+candidate while standing. Shot outcome tracking remains in the existing `Shots`
+pipeline.
+
 ## Changelog & Modernization Notes
 
 ### Version 2.0
