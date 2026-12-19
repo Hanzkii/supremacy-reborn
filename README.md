@@ -62,9 +62,18 @@ For diagnostics, set the Source client console variable `developer 1` to print o
 disable the output. The logger reports network observations; it does not claim that
 network eye yaw is the server's actual hitbox orientation.
 
-The existing resolver can use a large, recent observed LBY transition as a body-angle
-candidate while standing. Shot outcome tracking remains in the existing `Shots`
-pipeline.
+The standing resolver ranks eight angle candidates using received history (eye-yaw/LBY
+deltas and simulation spacing) plus per-enemy shot feedback. It uses a smoothed hit
+rate and a bounded exploration term, so one early result cannot permanently lock a
+candidate. The selected candidate is copied into the shot record at fire time.
+Classified resolver misses update its miss count; matching `player_hurt` events
+confirm hits and reverse any provisional miss for that same shot. Spread-classified
+and unattributed outcomes do not train candidate scores.
+
+With `developer 1`, `resolver-adaptive` lines show the selected candidate, its
+hit/miss totals, score, and the observation deltas used for the decision. The
+adaptive selector is used for standing records without a reliable recent moving
+record; moving and airborne paths retain their existing handling.
 
 ## Changelog & Modernization Notes
 
