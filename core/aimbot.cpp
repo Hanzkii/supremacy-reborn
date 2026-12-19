@@ -288,6 +288,51 @@ void AimPlayer::OnNetUpdate(Player* player) {
 		// mark as non dormant.
 		current->m_dormant = false;
 
+		// Derive history from the previous network sample. m_records is already a
+		// bounded per-player history (256 records), so do not allocate a second ring.
+		if (m_records.size() > 1) {
+			LagRecord* previous = m_records[1].get();
+
+			if (previous && !previous->dormant() && previous->m_player == player
+				&& current->m_sim_time > previous->m_sim_time) {
+				current->m_sim_tick_delta = current->m_sim_tick - previous->m_sim_tick;
+				current->m_eye_yaw_delta = math::NormalizedAngle(
+					current->m_network_eye_angles.y - previous->m_network_eye_angles.y);
+				current->m_lby_delta = math::NormalizedAngle(
+					current->m_network_body - previous->m_network_body);
+				current->m_has_angle_history = true;
+
+				// Small network jitter is retained in the history, but is not treated
+				// as an LBY transition by the resolver.
+				current->m_lby_updated = std::fabs(current->m_lby_delta) > 1.f;
+			}
+		}
+
+		// developer 1 enables a per-sample diagnostic line. Values are the received
+		// network observations, not the resolver-mutated working angles.
+		ConVar* developer = g_csgo.m_cvar
+			? g_csgo.m_cvar->FindVar(HASH("developer"))
+			: nullptr;
+
+		if (developer && developer->GetBool()) {
+			g_cl.print(
+				"anglehist idx=%d server_tick=%d sim_tick=%d sim_delta=%d "
+				"pitch=%.2f yaw=%.2f yaw_delta=%.2f lby=%.2f lby_delta=%.2f "
+				"speed=%.2f history=%d\n",
+				player->index(),
+				current->m_tick,
+				current->m_sim_tick,
+				current->m_sim_tick_delta,
+				current->m_network_eye_angles.x,
+				current->m_network_eye_angles.y,
+				current->m_eye_yaw_delta,
+				current->m_network_body,
+				current->m_lby_delta,
+				current->m_velocity.length_2d(),
+				current->m_has_angle_history ? 1 : 0
+			);
+		}
+
 		// update animations on current record.
 		// call resolver.
 		UpdateAnimations(current);
