@@ -54,6 +54,7 @@ public:
 	// netvars.
 	float  m_sim_time;
 	float  m_old_sim_time;
+	float  m_spawn_time;
 	int    m_flags;
 	vec3_t m_origin;
 	vec3_t m_old_origin;
@@ -88,27 +89,60 @@ public:
 	float  m_away;
 	float  m_anim_time;
 
+	// immutable network observations. Resolver code may modify m_eye_angles/m_body.
+	ang_t  m_network_eye_angles;
+	float  m_network_body;
+
+	// Per-simulation-update angle history features, populated by AimPlayer::OnNetUpdate.
+	int    m_sim_tick;
+	int    m_sim_tick_delta;
+	float  m_eye_yaw_delta;
+	float  m_lby_delta;
+	bool   m_has_angle_history;
+	bool   m_lby_updated;
+	int    m_resolver_candidate;
+
 	// other stuff.
 	float  m_interp_time;
 public:
 
 	// default ctor.
-	__forceinline LagRecord( ) : 
-		m_setup{ false }, 
-		m_broke_lc{ false },
-		m_fake_walk{ false }, 
-		m_shot{ false }, 
-		m_lag{}, 
-		m_bones{} {}
-
-	// ctor.
-	__forceinline LagRecord( Player* player ) : 
-		m_setup{ false }, 
+	__forceinline LagRecord( ) :
+		m_lag{},
+		m_spawn_time{},
+		m_setup{ false },
+		m_bones{},
 		m_broke_lc{ false },
 		m_fake_walk{ false },
-		m_shot{ false }, 
-		m_lag{}, 
-		m_bones{} {
+		m_shot{ false },
+		m_network_eye_angles{},
+		m_network_body{},
+		m_sim_tick{},
+		m_sim_tick_delta{},
+		m_eye_yaw_delta{},
+		m_lby_delta{},
+		m_has_angle_history{ false },
+		m_lby_updated{ false },
+		m_resolver_candidate{ -1 } {}
+
+	// ctor.
+	__forceinline LagRecord( Player* player ) :
+		m_lag{},
+		m_spawn_time{},
+		m_setup{ false },
+		m_bones{},
+		m_broke_lc{ false },
+		m_fake_walk{ false },
+		m_shot{ false },
+		m_network_eye_angles{},
+		m_network_body{},
+		m_sim_tick{},
+		m_sim_tick_delta{},
+		m_eye_yaw_delta{},
+		m_lby_delta{},
+		m_has_angle_history{ false },
+		m_lby_updated{ false },
+		m_resolver_candidate{ -1 } {
 
 		store( player );
 	}
@@ -143,6 +177,16 @@ public:
 		// netvars.
 		m_pred_time     = m_sim_time = player->m_flSimulationTime( );
 		m_old_sim_time  = player->m_flOldSimulationTime( );
+		m_spawn_time    = player->m_flSpawnTime( );
+
+		// Keep the simulation tick distinct from m_tick (the client state's server tick).
+		m_sim_tick          = game::TIME_TO_TICKS( m_sim_time );
+		m_sim_tick_delta    = 0;
+		m_eye_yaw_delta     = 0.f;
+		m_lby_delta         = 0.f;
+		m_has_angle_history = false;
+		m_lby_updated       = false;
+		m_resolver_candidate = -1;
 		m_pred_flags    = m_flags  = player->m_fFlags( );
 		m_pred_origin   = m_origin = player->m_vecOrigin( );
 		m_old_origin    = player->m_vecOldOrigin( );
@@ -160,6 +204,10 @@ public:
 		// normalize eye angles.
 		m_eye_angles.normalize( );
 		math::clamp( m_eye_angles.x, -90.f, 90.f );
+
+		// Snapshot normalized network values before resolver logic mutates the working fields.
+		m_network_eye_angles = m_eye_angles;
+		m_network_body       = m_body;
 
 		// get lag.
 		m_lag = game::TIME_TO_TICKS( m_sim_time - m_old_sim_time );

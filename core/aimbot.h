@@ -31,6 +31,14 @@ struct HitscanBox_t {
 	}
 };
 
+// Resolver candidate identifiers are persisted in LagRecord and ShotRecord.
+constexpr int RESOLVER_CANDIDATE_COUNT = 8;
+
+struct ResolverCandidateStats {
+	unsigned int m_hits = 0;
+	unsigned int m_misses = 0;
+};
+
 class AimPlayer {
 public:
 	using records_t   = std::deque< std::shared_ptr< LagRecord > >;
@@ -57,6 +65,35 @@ public:
 	int m_stand_index2;
 	int m_body_index;
 
+	// Outcome feedback is isolated per enemy and per candidate.
+	std::array< ResolverCandidateStats, RESOLVER_CANDIDATE_COUNT > m_stand_stats{};
+
+	__forceinline void RecordResolverHit(int candidate) {
+		if (candidate < 0 || candidate >= RESOLVER_CANDIDATE_COUNT)
+			return;
+
+		++m_stand_stats[candidate].m_hits;
+	}
+
+	__forceinline void RecordResolverMiss(int candidate) {
+		if (candidate < 0 || candidate >= RESOLVER_CANDIDATE_COUNT)
+			return;
+
+		++m_stand_stats[candidate].m_misses;
+	}
+
+	__forceinline void UndoResolverMiss(int candidate) {
+		if (candidate < 0 || candidate >= RESOLVER_CANDIDATE_COUNT)
+			return;
+
+		if (m_stand_stats[candidate].m_misses > 0)
+			--m_stand_stats[candidate].m_misses;
+	}
+
+	__forceinline void ResetResolverStats() {
+		for (auto& stat : m_stand_stats)
+			stat = {};
+	}
 
 	// data about the LBY proxy.
 	float m_body;
@@ -81,6 +118,14 @@ public:
 		m_walk_record  = LagRecord{};
 		m_shots        = 0;
 		m_missed_shots = 0;
+		m_stand_index = 0;
+		m_stand_index2 = 0;
+		m_body_index = 0;
+		m_body_update = 0.f;
+		m_moved = false;
+		m_body = 0.f;
+		m_old_body = 0.f;
+		ResetResolverStats();
 
 		m_records.clear( );
 		m_hitboxes.clear( );

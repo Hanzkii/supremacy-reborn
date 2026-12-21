@@ -9,8 +9,13 @@ void AimPlayer::UpdateAnimations(LagRecord* record) {
 
 	// player respawned.
 	if (m_player->m_flSpawnTime() != m_spawn) {
-		// reset animation state.
+		// Reset animation and per-life resolver feedback when this entity respawns.
 		game::ResetAnimationState(state);
+		ResetResolverStats();
+		m_stand_index = 0;
+		m_stand_index2 = 0;
+		m_body_index = 0;
+		m_moved = false;
 
 		// note new spawn time.
 		m_spawn = m_player->m_flSpawnTime();
@@ -160,7 +165,10 @@ void AimPlayer::UpdateAnimations(LagRecord* record) {
 	// // lagged too much.
 	// bool fake = !bot && scale < 0.5f;
 
-	bool fake = !bot && g_menu.main.aimbot.correct.get();
+	// Either legacy anti-aim correction or the explicit adaptive checkbox enables
+	// resolver processing. This lets "adaptive resolver" work independently.
+	bool fake = !bot && (g_menu.main.aimbot.correct.get()
+		|| g_menu.main.aimbot.adaptive_resolver.get());
 
 	// if using fake angles, correct angles.
 	if (fake)
@@ -215,13 +223,24 @@ void AimPlayer::UpdateAnimations(LagRecord* record) {
 }
 
 void AimPlayer::OnNetUpdate(Player* player) {
-	bool reset = (!g_menu.main.aimbot.enable.get() || player->m_lifeState() == LIFE_DEAD || !player->enemy(g_cl.m_local));
+	// Angle history can be collected for the debug panel independently of aimbot firing.
+	const bool angle_history_enabled =
+		g_menu.main.aimbot.enable.get()
+		|| g_menu.main.aimbot.correct.get()
+		|| g_menu.main.aimbot.adaptive_resolver.get()
+		|| g_menu.main.aimbot.resolver_debug.get()
+		|| g_menu.main.aimbot.resolver_overlay.get();
+
+	bool reset = (!angle_history_enabled || player->m_lifeState() == LIFE_DEAD || !player->enemy(g_cl.m_local));
 	bool disable = (!reset && !g_cl.m_processing);
 
 	// if this happens, delete all the lagrecords.
 	if (reset) {
 		player->m_bClientSideAnimation() = true;
 		m_records.clear();
+		m_moved = false;
+		m_walk_record.m_sim_time = 0.f;
+		ResetResolverStats();
 		return;
 	}
 
@@ -233,8 +252,29 @@ void AimPlayer::OnNetUpdate(Player* player) {
 
 	// update player ptr if required.
 	// reset player if changed.
-	if (m_player != player)
+	if (m_player != player) {
 		m_records.clear();
+		ResetResolverStats();
+		m_stand_index = 0;
+		m_stand_index2 = 0;
+		m_body_index = 0;
+		m_body_update = 0.f;
+		m_moved = false;
+		m_walk_record.m_sim_time = 0.f;
+	}
+
+	// Reset per-life outcome learning before comparing any records from a new spawn.
+	if (m_spawn != player->m_flSpawnTime()) {
+		// Do not carry angle history or movement state across a respawn.
+		m_records.clear();
+		m_walk_record.m_sim_time = 0.f;
+		ResetResolverStats();
+		m_stand_index = 0;
+		m_stand_index2 = 0;
+		m_body_index = 0;
+		m_body_update = 0.f;
+		m_moved = false;
+	}
 
 	// update player ptr.
 	m_player = player;
@@ -288,6 +328,48 @@ void AimPlayer::OnNetUpdate(Player* player) {
 		// mark as non dormant.
 		current->m_dormant = false;
 
+		// Derive history from the previous network sample. m_records is already a
+		// bounded per-player history (256 records), so do not allocate a second ring.
+		if (m_records.size() > 1) {
+			LagRecord* previous = m_records[1].get();
+
+			if (previous && !previous->dormant() && previous->m_player == player
+				&& previous->m_spawn_time == current->m_spawn_time
+				&& current->m_sim_time > previous->m_sim_time) {
+				current->m_sim_tick_delta = current->m_sim_tick - previous->m_sim_tick;
+				current->m_eye_yaw_delta = math::NormalizedAngle(
+					current->m_network_eye_angles.y - previous->m_network_eye_angles.y);
+				current->m_lby_delta = math::NormalizedAngle(
+					current->m_network_body - previous->m_network_body);
+				current->m_has_angle_history = true;
+
+				// Small network jitter is retained in the history, but is not treated
+				// as an LBY transition by the resolver.
+				current->m_lby_updated = std::fabs(current->m_lby_delta) > 1.f;
+			}
+		}
+
+		// The resolver debug checkbox enables per-sample output. These are received
+		// network observations, not the resolver-mutated working angles.
+		if (g_menu.main.aimbot.resolver_debug.get()) {
+			g_cl.print(
+				"anglehist idx=%d server_tick=%d sim_tick=%d sim_delta=%d "
+				"pitch=%.2f yaw=%.2f yaw_delta=%.2f lby=%.2f lby_delta=%.2f "
+				"speed=%.2f history=%d\n",
+				player->index(),
+				current->m_tick,
+				current->m_sim_tick,
+				current->m_sim_tick_delta,
+				current->m_network_eye_angles.x,
+				current->m_network_eye_angles.y,
+				current->m_eye_yaw_delta,
+				current->m_network_body,
+				current->m_lby_delta,
+				current->m_velocity.length_2d(),
+				current->m_has_angle_history ? 1 : 0
+			);
+		}
+
 		// update animations on current record.
 		// call resolver.
 		UpdateAnimations(current);
@@ -311,6 +393,11 @@ void AimPlayer::OnRoundStart(Player* player) {
 	m_stand_index = 0;
 	m_stand_index2 = 0;
 	m_body_index = 0;
+	m_body_update = 0.f;
+	m_moved = false;
+	m_body = 0.f;
+	m_old_body = 0.f;
+	ResetResolverStats();
 
 	m_records.clear();
 	m_hitboxes.clear();

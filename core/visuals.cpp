@@ -257,6 +257,119 @@ void Visuals::think( ) {
 	PenetrationCrosshair( );
 	Hitmarker( );
 	DrawPlantedC4( );
+	DrawResolverDebug( );
+}
+
+void Visuals::DrawResolverDebug( ) {
+	if (!g_menu.main.aimbot.resolver_overlay.get()
+		|| !g_csgo.m_engine->IsInGame()
+		|| !g_cl.m_local)
+		return;
+
+	struct DebugLine_t {
+		std::string m_text;
+		Color m_color;
+	};
+
+	std::vector<DebugLine_t> lines;
+	lines.reserve(32);
+
+	lines.push_back({ XOR("ENEMY ANGLE HISTORY"), { 150, 200, 60, 255 } });
+	lines.push_back({ XOR("RAW = RECEIVED NETWORK VALUES | newest sample first"), { 175, 185, 205, 255 } });
+
+	int shown = 0;
+	for (int i = 1; i <= g_csgo.m_globals->m_max_clients && shown < 5; ++i) {
+		Player* player = g_csgo.m_entlist->GetClientEntity< Player* >(i);
+		if (!g_aimbot.IsValidTarget(player) || player->dormant())
+			continue;
+
+		AimPlayer& data = g_aimbot.m_players[i - 1];
+		if (data.m_records.empty())
+			continue;
+
+		LagRecord* current = data.m_records.front().get();
+		if (!current || current->dormant())
+			continue;
+
+		player_info_t info;
+		std::string name = XOR("enemy");
+		if (g_csgo.m_engine->GetPlayerInfo(i, &info))
+			name = std::string(info.m_name).substr(0, 18);
+
+		lines.push_back({
+			tfm::format(XOR("#%d %s | speed %.1f | records %d"),
+				i, name, current->m_velocity.length_2d(), (int)data.m_records.size()),
+			{ 235, 235, 235, 255 }
+		});
+
+		int samples = 0;
+		for (const auto& entry : data.m_records) {
+			if (!entry)
+				continue;
+
+			// A dormancy separator marks the end of the current contiguous history.
+			if (entry->dormant())
+				break;
+
+			const LagRecord* sample = entry.get();
+			lines.push_back({
+				tfm::format(XOR("  t%d P %.1f Y %.1f LBY %.1f dY %.1f dLBY %.1f"),
+					sample->m_sim_tick,
+					sample->m_network_eye_angles.x,
+					sample->m_network_eye_angles.y,
+					sample->m_network_body,
+					sample->m_eye_yaw_delta,
+					sample->m_lby_delta),
+				samples == 0 ? Color{ 190, 215, 255, 255 } : Color{ 175, 185, 200, 255 }
+			});
+
+			if (++samples >= 3)
+				break;
+		}
+
+		const int candidate = current->m_resolver_candidate;
+		unsigned int hits = 0;
+		unsigned int misses = 0;
+		if (candidate >= 0 && candidate < RESOLVER_CANDIDATE_COUNT) {
+			hits = data.m_stand_stats[candidate].m_hits;
+			misses = data.m_stand_stats[candidate].m_misses;
+		}
+
+		lines.push_back({
+			tfm::format(XOR("  resolved P %.1f Y %.1f | mode %d | candidate %d | %uH/%uM"),
+				current->m_eye_angles.x, current->m_eye_angles.y,
+				(int)current->m_mode, candidate, hits, misses),
+			{ 255, 205, 130, 255 }
+		});
+
+		++shown;
+	}
+
+	if (shown == 0)
+		lines.push_back({ XOR("No active enemy angle records."), { 210, 210, 210, 255 } });
+
+	const int x = 12;
+	const int y = 52;
+	const int row_height = std::max(16, render::menu_shade.m_size.m_height + 3);
+	int width = 560;
+
+	for (const auto& line : lines)
+		width = std::max(width, render::menu_shade.size(line.m_text).m_width + 20);
+
+	width = std::min(width, std::max(200, g_cl.m_width - 24));
+	const int height = (int)lines.size() * row_height + 12;
+
+	render::rect_filled(x, y, width, height, { 12, 14, 18, 220 });
+	render::rect(x, y, width, height, { 85, 100, 120, 240 });
+
+	for (size_t row = 0; row < lines.size(); ++row) {
+		render::menu_shade.string(
+			x + 8,
+			y + 6 + (int)row * row_height,
+			lines[row].m_color,
+			lines[row].m_text
+		);
+	}
 }
 
 void Visuals::Spectators( ) {

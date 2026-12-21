@@ -162,6 +162,24 @@ void Resolver::ResolveAngles( Player* player, LagRecord* record ) {
 	// next up mark this record with a resolver mode that will be used.
 	SetMode( record );
 
+	// Prefer a newly observed, substantial network LBY transition while standing.
+	// This uses immutable network data; m_body may be changed by legacy resolver paths.
+	const bool recent_lby_update =
+		record->m_has_angle_history
+		&& record->m_lby_updated
+		&& record->m_sim_tick_delta > 0
+		&& record->m_sim_tick_delta <= 16
+		&& std::fabs( record->m_lby_delta ) >= 35.f;
+
+	if ( g_menu.main.aimbot.adaptive_resolver.get()
+		&& record->m_mode == Modes::RESOLVE_STAND && recent_lby_update ) {
+		record->m_eye_angles.y = record->m_network_body;
+		record->m_mode = Modes::RESOLVE_BODY;
+		record->m_resolver_candidate = 0;
+		data->m_body_update = record->m_anim_time + 1.1f;
+		data->m_body_index = 0;
+	}
+
 	// if we are in nospread mode, force all players pitches to down.
 	// TODO; we should check thei actual pitch and up too, since those are the other 2 possible angles.
 	// this should be somehow combined into some iteration that matches with the air angle iteration.
@@ -183,6 +201,8 @@ void Resolver::ResolveAngles( Player* player, LagRecord* record ) {
 }
 
 void Resolver::ResolveWalk( AimPlayer* data, LagRecord* record ) {
+	record->m_resolver_candidate = -1;
+
 	// apply lby to eyeangles.
 	record->m_eye_angles.y = record->m_body;
 
@@ -200,6 +220,8 @@ void Resolver::ResolveWalk( AimPlayer* data, LagRecord* record ) {
 }
 
 void Resolver::ResolveStand( AimPlayer* data, LagRecord* record ) {
+	record->m_resolver_candidate = -1;
+
 	// for no-spread call a seperate resolver.
 	if( g_menu.main.config.mode.get( ) == 1 ) {
 		StandNS( data, record );
@@ -286,9 +308,101 @@ void Resolver::ResolveStand( AimPlayer* data, LagRecord* record ) {
 		}
 	}
 
-	// stand2 -> no known last move.
+	// No known recent movement record: rank candidate angles from network history
+	// and confirmed shot feedback for this specific enemy.
 	record->m_mode = Modes::RESOLVE_STAND2;
 
+	if (g_menu.main.aimbot.adaptive_resolver.get()
+		&& record->m_has_angle_history && data->m_records.size() >= 3) {
+		LagRecord* previous = data->m_records[1].get();
+		const bool previous_valid = previous && !previous->dormant()
+			&& previous->m_player == data->m_player;
+
+		if (previous_valid) {
+			const float candidates[RESOLVER_CANDIDATE_COUNT] = {
+				record->m_network_body,              // 0: current received LBY
+				previous->m_network_body,            // 1: previous received LBY
+				record->m_network_eye_angles.y,      // 2: current received eye yaw
+				previous->m_network_eye_angles.y,    // 3: previous received eye yaw
+				away,                                // 4: away
+				away + 180.f,                        // 5: away + 180
+				away + 110.f,                        // 6: away + 110
+				away - 110.f                         // 7: away - 110
+			};
+
+			unsigned int total_feedback = 0;
+			for (const auto& stats : data->m_stand_stats)
+				total_feedback += stats.m_hits + stats.m_misses;
+
+			int best_candidate = data->m_stand_index2 % RESOLVER_CANDIDATE_COUNT;
+			float best_score = -std::numeric_limits<float>::max();
+
+			for (int candidate = 0; candidate < RESOLVER_CANDIDATE_COUNT; ++candidate) {
+				const ResolverCandidateStats& stats = data->m_stand_stats[candidate];
+				const unsigned int samples = stats.m_hits + stats.m_misses;
+
+				// Laplace-smoothed hit rate plus a bounded exploration term.
+				// A single early result therefore cannot lock the resolver permanently.
+				const float hit_rate = (float)(stats.m_hits + 1) / (float)(samples + 2);
+				const float explore = 0.35f * std::sqrt(
+					std::log((float)total_feedback + 2.f) / (float)(samples + 1));
+				float evidence = 0.f;
+
+				// Recent, well-spaced observations influence the prior.
+				if (record->m_sim_tick_delta > 0 && record->m_sim_tick_delta <= 16) {
+					if (candidate == 0 && std::fabs(record->m_lby_delta) >= 35.f)
+						evidence += 0.75f;
+
+					if (candidate == 2 && std::fabs(record->m_eye_yaw_delta) <= 15.f)
+						evidence += 0.20f;
+
+					if (candidate == 3 && std::fabs(record->m_eye_yaw_delta) >= 45.f
+						&& std::fabs(record->m_lby_delta) < 15.f)
+						evidence += 0.25f;
+
+					if (candidate == 1 && std::fabs(record->m_lby_delta) < 15.f)
+						evidence += 0.10f;
+				}
+
+				// Deterministic tie-break keeps exploration reproducible.
+				const int rotation = data->m_stand_index2 % RESOLVER_CANDIDATE_COUNT;
+				const int tie_rank = (candidate - rotation + RESOLVER_CANDIDATE_COUNT)
+					% RESOLVER_CANDIDATE_COUNT;
+				const float tie_break = (float)(RESOLVER_CANDIDATE_COUNT - tie_rank) * 0.0001f;
+
+				const float score = hit_rate + explore + evidence + tie_break;
+				if (score > best_score) {
+					best_score = score;
+					best_candidate = candidate;
+				}
+			}
+
+			record->m_resolver_candidate = best_candidate;
+			record->m_eye_angles.y = candidates[best_candidate];
+
+			if (g_menu.main.aimbot.resolver_debug.get()) {
+				const ResolverCandidateStats& stats = data->m_stand_stats[best_candidate];
+				g_cl.print(
+					"resolver-adaptive idx=%d candidate=%d yaw=%.2f hits=%u misses=%u samples=%u score=%.3f "
+					"eye_delta=%.2f lby_delta=%.2f sim_delta=%d\n",
+					data->m_player ? data->m_player->index() : 0,
+					best_candidate,
+					record->m_eye_angles.y,
+					stats.m_hits,
+					stats.m_misses,
+					stats.m_hits + stats.m_misses,
+					best_score,
+					record->m_eye_yaw_delta,
+					record->m_lby_delta,
+					record->m_sim_tick_delta
+				);
+			}
+
+			return;
+		}
+	}
+
+	// Fall back to the original six-way sequence until history is available.
 	switch( data->m_stand_index2 % 6 ) {
 
 	case 0:
@@ -363,6 +477,8 @@ void Resolver::StandNS( AimPlayer* data, LagRecord* record ) {
 }
 
 void Resolver::ResolveAir( AimPlayer* data, LagRecord* record ) {
+	record->m_resolver_candidate = -1;
+
 	// for no-spread call a seperate resolver.
 	if( g_menu.main.config.mode.get( ) == 1 ) {
 		AirNS( data, record );

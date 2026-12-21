@@ -50,6 +50,36 @@ The compiled binary will be placed at:
 output/Release/csgocheat.dll
 ```
 
+## Resolver Angle History
+
+The existing per-player lag-record deque (up to 256 samples) now also preserves the
+received network eye angles and lower-body yaw separately from the resolver-mutated
+animation angles. Each new simulation record derives eye-yaw/LBY deltas and simulation
+tick spacing from the previous non-dormant record.
+
+The Aimbot tab's `resolver debug (console)` checkbox prints one
+`anglehist` line per new enemy simulation sample and adaptive candidate diagnostics.
+The logger reports network observations; it does not claim that network eye yaw is the
+server's actual hitbox orientation.
+
+The standing resolver ranks eight angle candidates using received history (eye-yaw/LBY
+deltas and simulation spacing) plus per-enemy shot feedback. It uses a smoothed hit
+rate and a bounded exploration term, so one early result cannot permanently lock a
+candidate. The selected candidate is copied into the shot record at fire time.
+Classified resolver misses update its miss count; matching `player_hurt` events
+confirm hits and reverse any provisional miss for that same shot. Spread-classified
+and unattributed outcomes do not train candidate scores.
+
+The Aimbot tab now exposes three saved options:
+- `adaptive resolver`: enables the log-driven standing candidate selector.
+- `resolver debug (console)`: prints angle-history and candidate-selection diagnostics.
+- `show angle history panel`: displays a live on-screen panel with the latest three
+  received pitch/yaw/LBY samples per active enemy, their deltas, and the current
+  client-side resolved angles/candidate feedback.
+
+The panel distinguishes raw received angles from resolver-mutated animation angles.
+Moving and airborne resolver paths retain their existing handling.
+
 ## Changelog & Modernization Notes
 
 ### Version 2.0
